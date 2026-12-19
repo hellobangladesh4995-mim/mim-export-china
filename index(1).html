@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b32">
+<title>MIM EXPORT CHINA</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#123b32;--green2:#1e6653;--bg:#f3f6f4;--white:#fff;--muted:#63736c;--red:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans Bengali",sans-serif;color:#17231e}
+header{background:var(--green);color:white;padding:18px 16px;display:flex;align-items:center;gap:12px}
+.logo{font-size:30px}header h1{font-size:18px;margin:0}header p{font-size:12px;margin:3px 0 0;color:#d4e7df}
+main{max-width:850px;margin:auto;padding:14px}.card{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 10px #163b3210}
+h2{font-size:18px;margin:0 0 12px}.hint{color:var(--muted);font-size:13px;line-height:1.5}
+label{display:block;font-size:14px;font-weight:650;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ccd7d1;border-radius:9px;font:inherit;background:white}
+button{border:0;border-radius:10px;padding:12px 15px;background:var(--green2);color:white;font:inherit;font-weight:700;cursor:pointer}
+button.secondary{background:#e8f0ec;color:var(--green)}button.danger{background:#fff0ee;color:var(--red)}
+button:disabled{opacity:.5}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tabs button{font-size:13px;padding:11px 5px}.tabs button.active{background:var(--green)}
+.hidden{display:none!important}.status{padding:10px;border-radius:9px;background:#eef5f1;font-size:13px;margin-top:10px;white-space:pre-wrap}
+.item{padding:11px 0;border-bottom:1px solid #edf1ee}.item:last-child{border:0}.item strong{display:block}.item small{color:var(--muted)}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat{background:#eef5f1;padding:13px;border-radius:10px}.stat b{display:block;font-size:20px;color:var(--green)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:480px){.row{grid-template-columns:1fr}.tabs{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="logo">✈️</div><div><h1>MIM EXPORT CHINA</h1><p>ব্যবসার হিসাব • বাংলা</p></div></header>
+<main>
+<section id="setup" class="card">
+<h2>প্রথমবার সংযোগ করুন</h2>
+<p class="hint">আপনার Supabase Project URL ও Publishable key বসান। এগুলো আপনার নিজের প্রজেক্টের public client তথ্য। Secret key বা service_role key এখানে দেবেন না।</p>
+<label>Project URL</label><input id="url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="url">
+<label>Publishable key</label><textarea id="key" rows="3" placeholder="sb_publishable_..."></textarea>
+<button id="connect">সংযোগ করুন</button>
+<div id="setupMsg" class="status hidden"></div>
+</section>
+
+<section id="auth" class="card hidden">
+<h2>লগইন / নতুন অ্যাকাউন্ট</h2>
+<p class="hint">আপনার Supabase Email Authentication ব্যবহার হবে। একই হিসাব দেখতে সব ফোনে একই অ্যাকাউন্টে লগইন করুন।</p>
+<label>ইমেইল</label><input id="email" type="email" placeholder="আপনার ইমেইল">
+<label>পাসওয়ার্ড</label><input id="password" type="password" placeholder="পাসওয়ার্ড">
+<div class="row" style="margin-top:14px"><button id="login">লগইন</button><button id="signup" class="secondary">নতুন অ্যাকাউন্ট</button></div>
+<div id="authMsg" class="status hidden"></div>
+</section>
+
+<section id="app" class="hidden">
+<div class="card">
+<div class="row" style="align-items:center"><div><h2 style="margin:0">হিসাবের সারাংশ</h2><p class="hint" id="who"></p></div><button id="logout" class="secondary">লগআউট</button></div>
+<div class="statgrid" style="margin-top:14px">
+<div class="stat"><span class="hint">মোট কাস্টমার</span><b id="customerCount">০</b></div>
+<div class="stat"><span class="hint">মোট মাল</span><b id="goodsCount">০</b></div>
+</div>
+<p class="hint" id="appNote">আপনার তথ্য অনলাইনে Supabase-এ সংরক্ষিত হবে।</p>
+</div>
+<div class="card">
+<div class="tabs" id="tabs">
+<button class="active" data-tab="customers">কাস্টমার</button><button data-tab="goods">মালামাল</button><button data-tab="expenses">খরচ</button><button data-tab="sales">বিক্রি / মাল দেওয়া</button><button data-tab="payments">টাকা জমা</button><button data-tab="reports">তালিকা</button>
+</div>
+</div>
+<div id="panel" class="card"></div>
+<div id="appMsg" class="status hidden"></div>
+</section>
+</main>
+<footer>প্রাথমিক সংস্করণ • MIM EXPORT CHINA</footer>
+<script>
+let sb=null, currentUser=null, activeTab='customers';
+const $=id=>document.getElementById(id);
+const bn=n=>Number(n||0).toLocaleString('bn-BD',{maximumFractionDigits:2});
+function msg(id,text){$(id).textContent=text;$(id).classList.remove('hidden')}
+function clearMsg(id){$(id).classList.add('hidden')}
+function show(id){$(id).classList.remove('hidden')} function hide(id){$(id).classList.add('hidden')}
+function setupClient(url,key){sb=window.supabase.createClient(url,key);localStorage.setItem('mim_url',url);localStorage.setItem('mim_key',key);hide('setup');show('auth');checkSession()}
+async function checkSession(){const {data}=await sb.auth.getSession();if(data.session){currentUser=data.session.user;showApp()}else{show('auth');hide('app')}}
+$('connect').onclick=()=>{let u=$('url').value.trim(),k=$('key').value.trim();if(!u.startsWith('https://')||!k){msg('setupMsg','সঠিক Project URL ও Publishable key দিন।');return}try{setupClient(u,k)}catch(e){msg('setupMsg','সংযোগ করা যায়নি: '+e.message)}};
+$('login').onclick=async()=>{clearMsg('authMsg');let {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMsg',error.message);else{currentUser=data.user;showApp()}};
+$('signup').onclick=async()=>{clearMsg('authMsg');let {data,error}=await sb.auth.signUp({email:$('email').value.trim(),password:$('password').value});if(error)msg('authMsg',error.message);else msg('authMsg','অ্যাকাউন্ট তৈরির অনুরোধ হয়েছে। ইমেইল যাচাই করতে বলা হলে ইনবক্স দেখুন।')};
+$('logout').onclick=async()=>{await sb.auth.signOut();currentUser=null;hide('app');show('auth')};
+function showApp(){hide('auth');hide('setup');show('app');$('who').textContent=currentUser.email||'লগইন করা হয়েছে';renderTab();refreshCounts()}
+async function refreshCounts(){let [c,g]=await Promise.all([sb.from('customers').select('id',{count:'exact',head:true}),sb.from('goods').select('id',{count:'exact',head:true})]);$('customerCount').textContent=bn(c.count||0);$('goodsCount').textContent=bn(g.count||0)}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#tabs button').forEach(x=>x.classList.remove('active'));b.classList.add('active');activeTab=b.dataset.tab;renderTab()});
+function field(label,id,type='text',placeholder=''){return `<label>${label}</label><input id="${id}" type="${type}" placeholder="${placeholder}">`}
+function form(title,body,button,action){return `<h2>${title}</h2>${body}<button id="save" style="margin-top:14px">${button}</button>`}
+async function insert(table,row){const {error}=await sb.from(table).insert(row);if(error)throw error}
+async function renderTab(){
+clearMsg('appMsg');let p=$('panel');
+if(activeTab==='customers'){
+p.innerHTML=form('নতুন কাস্টমার',field('কাস্টমারের নাম','cname')+field('মোবাইল','cphone','tel')+field('ঠিকানা','caddress'),'কাস্টমার সেভ করুন');
+$('save').onclick=async()=>{try{if(!$('cname').value.trim())throw Error('কাস্টমারের নাম লিখুন');await insert('customers',{name:$('cname').value.trim(),phone:$('cphone').value.trim(),address:$('caddress').value.trim()});msg('appMsg','কাস্টমার সেভ হয়েছে।');refreshCounts();renderList('customers')}catch(e){msg('appMsg','সেভ হয়নি: '+e.message)}};
+await renderList('customers',false);
+}else if(activeTab==='goods'){
+p.innerHTML=form('নতুন মালামাল',field('মালের নাম','gname')+field('পরিমাণ','gqty','number')+field('কেনার খরচ (টাকা)','gcost','number')+field('চীন থেকে আনার খরচ (টাকা)','gchina','number'),'মাল সেভ করুন');
+$('save').onclick=async()=>{try{if(!$('gname').value.trim())throw Error('মালের নাম লিখুন');await insert('goods',{name:$('gname').value.trim(),quantity:Number($('gqty').value||0),purchase_cost:Number($('gcost').value||0),china_cost:Number($('gchina').value||0)});msg('appMsg','মালামাল সেভ হয়েছে।');refreshCounts();renderList('goods')}catch(e){msg('appMsg','সেভ হয়নি: '+e.message)}};
+await renderList('goods',false);
+}else if(activeTab==='expenses'){
+p.innerHTML=form('নতুন খরচ',`<label>খরচের ধরন</label><select id="ecat"><option>ব্যবসার খরচ</option><option>নাস্তার খরচ</option><option>ডেলিভারি খরচ</option><option>অন্যান্য</option></select>`+field('টাকার পরিমাণ','eamount','number')+field('বিবরণ','enote'),'খরচ সেভ করুন');
+$('save').onclick=async()=>{try{let a=Number($('eamount').value);if(a<=0)throw Error('সঠিক টাকার পরিমাণ দিন');await insert('expenses',{category:$('ecat').value,amount:a,note:$('enote').value});msg('appMsg','খরচ সেভ হয়েছে।');renderList('expenses')}catch(e){msg('appMsg','সেভ হয়নি: '+e.message)}};
+await renderList('expenses',false);
+}else if(activeTab==='sales'){
+let {data:cs}=await sb.from('customers').select('id,name').order('name');let {data:gs}=await sb.from('goods').select('id,name').order('name');
+p.innerHTML=form('বিক্রি / মাল দেওয়া',`<label>কাস্টমার</label><select id="sc">${(cs||[]).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><label>মাল</label><select id="sg">${(gs||[]).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>`+field('পরিমাণ','sqty','number')+field('বিক্রির মোট টাকা','samount','number')+field('কেনা ও চীন খরচ','scost','number')+field('ডেলিভারি খরচ','sdelivery','number')+`<label>মাল দেওয়ার তারিখ (না দিলে ফাঁকা রাখুন)</label><input id="sdate" type="date">`,'বিক্রি সেভ করুন');
+$('save').onclick=async()=>{try{let amount=Number($('samount').value);if(!amount||!$('sc').value||!$('sg').value)throw Error('কাস্টমার, মাল ও বিক্রির টাকা দিন');await insert('sales',{customer_id:$('sc').value,good_id:$('sg').value,quantity:Number($('sqty').value||1),sale_amount:amount,purchase_cost:Number($('scost').value||0),delivery_cost:Number($('sdelivery').value||0),delivered_at:$('sdate').value||null});msg('appMsg','বিক্রির তথ্য সেভ হয়েছে।');}catch(e){msg('appMsg','সেভ হয়নি: '+e.message)}};
+}else if(activeTab==='payments'){
+let {data:ss}=await sb.from('sales').select('id,sale_amount,customers(name)').order('created_at',{ascending:false});
+p.innerHTML=form('কাস্টমারের টাকা জমা',`<label>বিক্রির হিসাব</label><select id="ps">${(ss||[]).map(x=>`<option value="${x.id}">${esc(x.customers?.name||'কাস্টমার')} — ৳${bn(x.sale_amount)}</option>`).join('')}</select>`+field('জমা টাকার পরিমাণ','pamount','number')+field('নোট','pnote'),'টাকা জমা সেভ করুন');
+$('save').onclick=async()=>{try{let a=Number($('pamount').value);if(!a||!$('ps').value)throw Error('বিক্রির হিসাব ও জমা টাকা দিন');await insert('payments',{sale_id:$('ps').value,amount:a,note:$('pnote').value});msg('appMsg','টাকা জমা সেভ হয়েছে।')}catch(e){msg('appMsg','সেভ হয়নি: '+e.message)}};
+}else{p.innerHTML='<h2>হিসাবের তালিকা</h2><p class="hint">নিচের তালিকা থেকে বিভাগ নির্বাচন করুন।</p><div class="tabs"><button data-list="customers">কাস্টমার</button><button data-list="goods">মালামাল</button><button data-list="expenses">খরচ</button><button data-list="sales">বিক্রি</button><button data-list="payments">জমা</button></div><div id="list"></div>';p.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>renderList(b.dataset.list,true))}
+}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function renderList(table,inside=true){let target=inside?$('list'):document.createElement('div');if(!inside){target.id='list';$('panel').appendChild(target)}
+let {data,error}=await sb.from(table).select('*').order('created_at',{ascending:false}).limit(30);
+if(error){target.innerHTML=`<p class="hint">তালিকা দেখা যাচ্ছে না: ${esc(error.message)}</p>`;return}
+if(!data?.length){target.innerHTML='<p class="hint">এখনো কোনো তথ্য যোগ করা হয়নি।</p>';return}
+target.innerHTML='<h2 style="margin-top:18px">সাম্প্রতিক তথ্য</h2>'+data.map(x=>{let title=x.name||x.category||('বিক্রি / টাকা জমা');let sub=x.phone||x.note||x.created_at?.slice(0,10)||'';let amount=x.amount??x.sale_amount;return `<div class="item"><strong>${esc(title)} ${amount!=null?'— ৳'+bn(amount):''}</strong><small>${esc(sub)}</small></div>`}).join('');
+}
+const savedUrl=localStorage.getItem('mim_url'),savedKey=localStorage.getItem('mim_key');
+if(savedUrl&&savedKey){$('url').value=savedUrl;$('key').value=savedKey;setupClient(savedUrl,savedKey)}
+</script>
+</body>
+</html>
